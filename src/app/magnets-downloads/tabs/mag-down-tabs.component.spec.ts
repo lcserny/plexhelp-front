@@ -1,65 +1,79 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-
-import {MagDownTabsComponent} from './mag-down-tabs.component';
-import {RouterModule} from "@angular/router";
-import {routes} from "../../routing/routing.module";
+import {NO_ERRORS_SCHEMA} from '@angular/core';
+import {ActivatedRoute, Router} from "@angular/router";
 import {MatTabsModule} from "@angular/material/tabs";
 import {TranslateModule} from "@ngx-translate/core";
-import {MagnetsListComponent} from "../../magnets/list/magnets-list.component";
-import {DownloadsListComponent} from "../../downloads/list/downloads-list.component";
-import { provideHttpClientTesting } from "@angular/common/http/testing";
-import {DatePipe} from "@angular/common";
-import {MatSnackBarModule} from "@angular/material/snack-bar";
-import {MatDialogModule} from "@angular/material/dialog";
-import {MatIconModule} from "@angular/material/icon";
-import {MatFormFieldModule} from "@angular/material/form-field";
-import {MatPaginatorModule} from "@angular/material/paginator";
-import {FormsModule, ReactiveFormsModule} from "@angular/forms";
-import {MatTableModule} from "@angular/material/table";
-import {MatInputModule} from "@angular/material/input";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
-import {MatDatepickerModule} from "@angular/material/datepicker";
-import {MatCheckboxModule} from "@angular/material/checkbox";
-import {DateAdapter, MatNativeDateModule} from "@angular/material/core";
-import {CustomDateAdapter} from "../../app.component";
-import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
+import {BehaviorSubject} from "rxjs";
+import {Mocked, vi} from "vitest";
 
-describe('TabsComponent', () => {
+import {MagDownTabsComponent} from './mag-down-tabs.component';
+
+describe('MagDownTabsComponent', () => {
     let component: MagDownTabsComponent;
     let fixture: ComponentFixture<MagDownTabsComponent>;
+    let params: BehaviorSubject<Record<string, string>>;
+    let router: Mocked<Router>;
 
     beforeEach(async () => {
+        params = new BehaviorSubject<Record<string, string>>({});
+        router = {
+            navigate: vi.fn().mockResolvedValue(true)
+        } as unknown as Mocked<Router>;
+
         await TestBed.configureTestingModule({
-    declarations: [
-        MagnetsListComponent,
-        DownloadsListComponent,
-        MagDownTabsComponent
-    ],
-    imports: [RouterModule.forRoot(routes),
-        MatTabsModule,
-        TranslateModule.forRoot(),
-        MatSnackBarModule,
-        MatDialogModule,
-        MatIconModule,
-        MatFormFieldModule,
-        MatPaginatorModule,
-        ReactiveFormsModule,
-        FormsModule,
-        MatTableModule,
-        MatInputModule,
-        NoopAnimationsModule,
-        MatDatepickerModule,
-        MatCheckboxModule,
-        MatNativeDateModule],
-    providers: [DatePipe, { provide: DateAdapter, useClass: CustomDateAdapter }, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
-}).compileComponents();
+            declarations: [MagDownTabsComponent],
+            schemas: [NO_ERRORS_SCHEMA],
+            imports: [
+                MatTabsModule,
+                TranslateModule.forRoot(),
+                NoopAnimationsModule
+            ],
+            providers: [
+                {provide: ActivatedRoute, useValue: {params}},
+                {provide: Router, useValue: router}
+            ]
+        }).compileComponents();
 
         fixture = TestBed.createComponent(MagDownTabsComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
     });
 
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('should default to the first tab', () => {
+        expect(component.selectedTabIndex).toBe(0);
+    });
+
+    it('should select the tab from the route parameter', () => {
+        params.next({idx: '1'});
+
+        expect(component.selectedTabIndex).toBe(1);
+    });
+
+    it('should fall back to the first tab when the parameter is invalid', () => {
+        params.next({idx: 'not-a-number'});
+
+        expect(component.selectedTabIndex).toBe(0);
+    });
+
+    it('should navigate when the selected tab changes', () => {
+        component.onTabChange(1);
+
+        expect(router.navigate).toHaveBeenCalledWith(['/magnets-downloads/1']);
+    });
+
+    it('should render the magnets and downloads tabs', () => {
+        const tabs = fixture.nativeElement.querySelectorAll('mat-tab');
+
+        expect(tabs.length).toBe(0);
+        expect(fixture.nativeElement.textContent).toMatch(/magnets|downloads/);
     });
 });

@@ -1,4 +1,5 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {Mocked, vi} from 'vitest';
 
 import {AddDialogComponent} from './add-dialog.component';
 import {MatDialogModule, MatDialogRef} from "@angular/material/dialog";
@@ -11,8 +12,13 @@ import {NoopAnimationsModule} from "@angular/platform-browser/animations";
 describe('AddDialogComponent', () => {
     let component: AddDialogComponent;
     let fixture: ComponentFixture<AddDialogComponent>;
+    let dialogRef: Mocked<MatDialogRef<AddDialogComponent>>;
 
     beforeEach(async () => {
+        dialogRef = {
+            close: vi.fn()
+        } as unknown as Mocked<MatDialogRef<AddDialogComponent>>;
+
         await TestBed.configureTestingModule({
             declarations: [AddDialogComponent],
             imports: [
@@ -25,7 +31,7 @@ describe('AddDialogComponent', () => {
                 NoopAnimationsModule
             ],
             providers: [
-                {provide: MatDialogRef, useValue: {}},
+                {provide: MatDialogRef, useValue: dialogRef},
             ]
         }).compileComponents();
 
@@ -34,7 +40,43 @@ describe('AddDialogComponent', () => {
         fixture.detectChanges();
     });
 
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('should close the dialog without a result when cancelled', () => {
+        component.onNoClick();
+
+        expect(dialogRef.close).toHaveBeenCalledWith();
+    });
+
+    it('should return the entered magnet link', () => {
+        component.magnetLink = 'magnet:?xt=abc';
+
+        expect(component.onClose()).toBe('magnet:?xt=abc');
+    });
+
+    it('should return undefined when no magnet link was entered', () => {
+        expect(component.onClose()).toBeUndefined();
+    });
+
+    it('should render the cancel and apply buttons', () => {
+        const buttons = fixture.nativeElement.querySelectorAll('button');
+
+        expect(buttons.length).toBe(2);
+        expect(fixture.nativeElement.textContent).toContain('cancel');
+        expect(fixture.nativeElement.textContent).toContain('apply');
+    });
+
+    it('should close the dialog when cancel is clicked', () => {
+        const cancelButton: HTMLButtonElement = fixture.nativeElement.querySelectorAll('button')[0];
+
+        cancelButton.click();
+
+        expect(dialogRef.close).toHaveBeenCalled();
     });
 });

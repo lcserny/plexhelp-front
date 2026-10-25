@@ -23,4 +23,18 @@ describe('HomeComponent', () => {
     it('should create', () => {
         expect(component).toBeTruthy();
     });
+
+    it('should render the welcome title', () => {
+        const heading: HTMLElement = fixture.nativeElement.querySelector('h1');
+
+        expect(heading).toBeTruthy();
+        expect(heading.textContent).toContain('welcome');
+    });
+
+    it('should render the navigation hint', () => {
+        const subtitle: HTMLElement = fixture.nativeElement.querySelector('h3');
+
+        expect(subtitle).toBeTruthy();
+        expect(subtitle.textContent).toContain('use links menu to action');
+    });
 });
