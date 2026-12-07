@@ -5,7 +5,7 @@ import {MatSnackBar} from "@angular/material/snack-bar";
 import {FormControl, FormGroup, Validators} from "@angular/forms";
 import {TranslateService} from "@ngx-translate/core";
 import {CLOSE_KEY, DURATION} from "../app.component";
-import {finalize, switchMap, timer} from "rxjs";
+import {finalize, switchMap, timer, Observable} from "rxjs";
 
 export const SHUTDOWN_SUCCESS_KEY = "shutdown successful";
 export const SHUTDOWN_FAILED_KEY = "shutdown failed";
@@ -19,6 +19,8 @@ export const PROVIDE_SERVICE_NAME_KEY = "provide service name";
 
 export const SERVICE_NAME_KEY = "vm-front-serviceName";
 export const DELAY_PING_MS = 3000;
+export const POLL_INTERVAL_MS = 250;
+export const MAX_POLL_ATTEMPTS = 20;
 
 @Component({
     selector: 'app-shutdown',
@@ -69,15 +71,48 @@ export class ShutdownComponent {
     ensureServerStopped(minutes: number, successKey: string, failureKey: string): void {
         this.loadingService.setPinnedLoading(true);
         const waitMs = minutes * 60 * 1000 + DELAY_PING_MS;
+        
+        const pollUntilDown = (): Observable<boolean> => {
+            let attempt = 0;
+            
+            return new Observable<boolean>(observer => {
+                const poll = () => {
+                    if (attempt >= MAX_POLL_ATTEMPTS) {
+                        observer.next(true);
+                        observer.complete();
+                        return;
+                    }
+                    
+                    this.shutdownService.ping().subscribe({
+                        next: isUp => {
+                            if (!isUp) {
+                                observer.next(true);
+                                observer.complete();
+                            } else {
+                                attempt++;
+                                setTimeout(poll, POLL_INTERVAL_MS);
+                            }
+                        },
+                        error: () => {
+                            observer.next(true);
+                            observer.complete();
+                        }
+                    });
+                };
+                
+                poll();
+            });
+        };
+
         timer(waitMs).pipe(
-            switchMap(() => this.shutdownService.ping()),
+            switchMap(() => pollUntilDown()),
             finalize(() => this.loadingService.setPinnedLoading(false))
         ).subscribe({
-            next: pingOk => {
-                if (pingOk) {
-                    this.showPopup(this.translateService.instant(failureKey));
-                } else {
+            next: isDown => {
+                if (isDown) {
                     this.showPopup(this.translateService.instant(successKey));
+                } else {
+                    this.showPopup(this.translateService.instant(failureKey));
                 }
             },
             error: () => this.showPopup(this.translateService.instant(failureKey))
