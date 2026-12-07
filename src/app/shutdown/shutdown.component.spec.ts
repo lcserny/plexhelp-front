@@ -5,7 +5,7 @@ import {
     SLEEP_FAILED_KEY, SLEEP_SUCCESS_KEY,
     SERVICE_RESTART_SUCCESS_KEY, SERVICE_RESTART_FAILED_KEY,
     PROVIDE_SERVICE_NAME_KEY,
-    ShutdownComponent, DELAY_PING_MS,
+    ShutdownComponent, DELAY_PING_MS, POLL_INTERVAL_MS, MAX_POLL_ATTEMPTS,
 } from './shutdown.component';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { HttpClient, provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
@@ -31,6 +31,8 @@ describe('ShutdownComponent', () => {
     const pingUrl = `${environment.commanderApiUrl}/ping`;
 
     beforeEach(async () => {
+        vi.useFakeTimers();
+        
         await TestBed.configureTestingModule({
     declarations: [ShutdownComponent],
     imports: [MatSnackBarModule,
@@ -52,7 +54,6 @@ describe('ShutdownComponent', () => {
         fixture = TestBed.createComponent(ShutdownComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
-        vi.useFakeTimers();
     });
 
     it('should create', () => {
@@ -61,7 +62,7 @@ describe('ShutdownComponent', () => {
 
     describe('shutdown', () => {
         it('should show success popup when server goes down', async () => {
-            vi.spyOn(component.snackBar, 'open').mockReturnValue(undefined as unknown as MatSnackBarRef<any>);
+            vi.spyOn(component.snackBar, 'open').mockReturnValue({} as MatSnackBarRef<any>);
             component.shutdown();
 
             httpTestingController.expectOne(commandsUrl).flush({status: "SUCCESS"} as CommandResponse);
@@ -72,18 +73,31 @@ describe('ShutdownComponent', () => {
         });
 
         it('should show failure popup when server stays up', async () => {
-            vi.spyOn(component.snackBar, 'open').mockReturnValue(undefined as unknown as MatSnackBarRef<any>);
+            vi.spyOn(component.snackBar, 'open').mockReturnValue({} as MatSnackBarRef<any>);
             component.shutdown();
 
             httpTestingController.expectOne(commandsUrl).flush({status: "SUCCESS"} as CommandResponse);
+            
+            // Wait for initial delay before polling starts
             await vi.advanceTimersByTimeAsync(DELAY_PING_MS);
-            httpTestingController.expectOne(pingUrl).flush(null, {status: 200, statusText: 'OK'});
+            
+            // Server stays up for all polling attempts
+            // First ping + (MAX_POLL_ATTEMPTS - 1) more pings = MAX_POLL_ATTEMPTS total
+            for (let i = 0; i < MAX_POLL_ATTEMPTS; i++) {
+                httpTestingController.expectOne(pingUrl).flush(null, {status: 200, statusText: 'OK'});
+                if (i < MAX_POLL_ATTEMPTS - 1) {
+                    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+                }
+            }
+            
+            // Advance time to ensure all timers complete
+            await vi.runAllTimersAsync();
 
             expect(component.snackBar.open).toHaveBeenCalledWith(SHUTDOWN_FAILED_KEY, CLOSE_KEY, {duration: DURATION});
         });
 
         it('should show success popup on unexpected ping error', async () => {
-            vi.spyOn(component.snackBar, 'open').mockReturnValue(undefined as unknown as MatSnackBarRef<any>);
+            vi.spyOn(component.snackBar, 'open').mockReturnValue({} as MatSnackBarRef<any>);
             component.shutdown();
 
             httpTestingController.expectOne(commandsUrl).flush({status: "SUCCESS"} as CommandResponse);
@@ -96,7 +110,7 @@ describe('ShutdownComponent', () => {
 
     describe('reboot', () => {
         it('should show success popup when server goes down', async () => {
-            vi.spyOn(component.snackBar, 'open').mockReturnValue(undefined as unknown as MatSnackBarRef<any>);
+            vi.spyOn(component.snackBar, 'open').mockReturnValue({} as MatSnackBarRef<any>);
             component.reboot();
 
             httpTestingController.expectOne(commandsUrl).flush({status: "SUCCESS"} as CommandResponse);
@@ -107,18 +121,31 @@ describe('ShutdownComponent', () => {
         });
 
         it('should show failure popup when server stays up', async () => {
-            vi.spyOn(component.snackBar, 'open').mockReturnValue(undefined as unknown as MatSnackBarRef<any>);
+            vi.spyOn(component.snackBar, 'open').mockReturnValue({} as MatSnackBarRef<any>);
             component.reboot();
 
             httpTestingController.expectOne(commandsUrl).flush({status: "SUCCESS"} as CommandResponse);
+            
+            // Wait for initial delay before polling starts
             await vi.advanceTimersByTimeAsync(DELAY_PING_MS);
-            httpTestingController.expectOne(pingUrl).flush(null, {status: 200, statusText: 'OK'});
+            
+            // Server stays up for all polling attempts
+            // First ping + (MAX_POLL_ATTEMPTS - 1) more pings = MAX_POLL_ATTEMPTS total
+            for (let i = 0; i < MAX_POLL_ATTEMPTS; i++) {
+                httpTestingController.expectOne(pingUrl).flush(null, {status: 200, statusText: 'OK'});
+                if (i < MAX_POLL_ATTEMPTS - 1) {
+                    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+                }
+            }
+            
+            // Advance time to ensure all timers complete
+            await vi.runAllTimersAsync();
 
             expect(component.snackBar.open).toHaveBeenCalledWith(RESTART_FAILED_KEY, CLOSE_KEY, {duration: DURATION});
         });
 
         it('should show success popup on unexpected ping error', async () => {
-            vi.spyOn(component.snackBar, 'open').mockReturnValue(undefined as unknown as MatSnackBarRef<any>);
+            vi.spyOn(component.snackBar, 'open').mockReturnValue({} as MatSnackBarRef<any>);
             component.reboot();
 
             httpTestingController.expectOne(commandsUrl).flush({status: "SUCCESS"} as CommandResponse);
@@ -131,7 +158,7 @@ describe('ShutdownComponent', () => {
 
     describe('sleep', () => {
         it('should show success popup when server goes down', async () => {
-            vi.spyOn(component.snackBar, 'open').mockReturnValue(undefined as unknown as MatSnackBarRef<any>);
+            vi.spyOn(component.snackBar, 'open').mockReturnValue({} as MatSnackBarRef<any>);
             component.sleep();
 
             httpTestingController.expectOne(commandsUrl).flush({status: "SUCCESS"} as CommandResponse);
@@ -142,18 +169,31 @@ describe('ShutdownComponent', () => {
         });
 
         it('should show failure popup when server stays up', async () => {
-            vi.spyOn(component.snackBar, 'open').mockReturnValue(undefined as unknown as MatSnackBarRef<any>);
+            vi.spyOn(component.snackBar, 'open').mockReturnValue({} as MatSnackBarRef<any>);
             component.sleep();
 
             httpTestingController.expectOne(commandsUrl).flush({status: "SUCCESS"} as CommandResponse);
+            
+            // Wait for initial delay before polling starts
             await vi.advanceTimersByTimeAsync(DELAY_PING_MS);
-            httpTestingController.expectOne(pingUrl).flush(null, {status: 200, statusText: 'OK'});
+            
+            // Server stays up for all polling attempts
+            // First ping + (MAX_POLL_ATTEMPTS - 1) more pings = MAX_POLL_ATTEMPTS total
+            for (let i = 0; i < MAX_POLL_ATTEMPTS; i++) {
+                httpTestingController.expectOne(pingUrl).flush(null, {status: 200, statusText: 'OK'});
+                if (i < MAX_POLL_ATTEMPTS - 1) {
+                    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+                }
+            }
+            
+            // Advance time to ensure all timers complete
+            await vi.runAllTimersAsync();
 
             expect(component.snackBar.open).toHaveBeenCalledWith(SLEEP_FAILED_KEY, CLOSE_KEY, {duration: DURATION});
         });
 
         it('should show success popup on unexpected ping error', async () => {
-            vi.spyOn(component.snackBar, 'open').mockReturnValue(undefined as unknown as MatSnackBarRef<any>);
+            vi.spyOn(component.snackBar, 'open').mockReturnValue({} as MatSnackBarRef<any>);
             component.sleep();
 
             httpTestingController.expectOne(commandsUrl).flush({status: "SUCCESS"} as CommandResponse);
@@ -166,7 +206,7 @@ describe('ShutdownComponent', () => {
 
     describe('restartService', () => {
         it('should show success popup when command succeeds', () => {
-            vi.spyOn(component.snackBar, 'open').mockReturnValue(undefined as unknown as MatSnackBarRef<any>);
+            vi.spyOn(component.snackBar, 'open').mockReturnValue({} as MatSnackBarRef<any>);
             component.serviceForm.get('serviceName')?.setValue('nginx');
             component.restartService();
 
@@ -176,7 +216,7 @@ describe('ShutdownComponent', () => {
         });
 
         it('should show failure popup on HTTP error', () => {
-            vi.spyOn(component.snackBar, 'open').mockReturnValue(undefined as unknown as MatSnackBarRef<any>);
+            vi.spyOn(component.snackBar, 'open').mockReturnValue({} as MatSnackBarRef<any>);
             component.serviceForm.get('serviceName')?.setValue('nginx');
             component.restartService();
 
@@ -186,7 +226,7 @@ describe('ShutdownComponent', () => {
         });
 
         it('should show prompt popup when service name is empty', () => {
-            vi.spyOn(component.snackBar, 'open').mockReturnValue(undefined as unknown as MatSnackBarRef<any>);
+            vi.spyOn(component.snackBar, 'open').mockReturnValue({} as MatSnackBarRef<any>);
             component.restartService();
 
             expect(component.snackBar.open).toHaveBeenCalledWith(PROVIDE_SERVICE_NAME_KEY, CLOSE_KEY, {duration: DURATION});

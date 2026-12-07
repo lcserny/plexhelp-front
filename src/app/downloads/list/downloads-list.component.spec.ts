@@ -205,7 +205,7 @@ describe('DownloadsListComponent', () => {
 
     it('onPageChange() should save page size to localStorage and load data', () => {
         vi.spyOn(component, 'loadData').mockReturnValue(undefined);
-        vi.spyOn(localStorage, 'setItem').mockImplementation(() => {});
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
 
         const event = {pageIndex: 2, pageSize: 50, length: 100};
         component.onPageChange(event);

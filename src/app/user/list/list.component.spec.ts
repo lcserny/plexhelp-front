@@ -252,7 +252,7 @@ describe('ListComponent', () => {
     });
 
     it('onPageChange() should save the page size in localStorage and reload the data', () => {
-        const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+        const setItemSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
         });
         const loadDataSpy = vi.spyOn(component, 'loadData').mockReturnValue(undefined);
 

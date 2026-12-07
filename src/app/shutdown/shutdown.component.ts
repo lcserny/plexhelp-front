@@ -78,7 +78,8 @@ export class ShutdownComponent {
             return new Observable<boolean>(observer => {
                 const poll = () => {
                     if (attempt >= MAX_POLL_ATTEMPTS) {
-                        observer.next(true);
+                        // Server is still up after max attempts - this is a failure
+                        observer.next(false);
                         observer.complete();
                         return;
                     }
@@ -86,14 +87,17 @@ export class ShutdownComponent {
                     this.shutdownService.ping().subscribe({
                         next: isUp => {
                             if (!isUp) {
+                                // Server is down - this is success
                                 observer.next(true);
                                 observer.complete();
                             } else {
+                                // Server is still up, try again
                                 attempt++;
                                 setTimeout(poll, POLL_INTERVAL_MS);
                             }
                         },
                         error: () => {
+                            // Error during ping - assume server is down (success)
                             observer.next(true);
                             observer.complete();
                         }

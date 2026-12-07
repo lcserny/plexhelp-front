@@ -147,7 +147,7 @@ describe('SearchComponent', () => {
     });
 
     it('save page size to localStorage and adjust view on page change', () => {
-        vi.spyOn(localStorage, 'setItem').mockImplementation(() => {});
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
 
         component.searchItems = [
             {index: 0, group: {} as any, checked: false, downloaded: false},
